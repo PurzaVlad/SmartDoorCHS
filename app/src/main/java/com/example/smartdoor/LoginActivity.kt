@@ -39,26 +39,26 @@ class LoginActivity : AppCompatActivity() {
             val request = LoginRequest(username, password)
 
             RetrofitClient.instance.login(request).enqueue(object: retrofit2.Callback<LoginResponse> {
-                override fun onResponse(
-                    call: retrofit2.Call<LoginResponse>,
-                    response: retrofit2.Response<LoginResponse>
-                ) {
-                    val body = response.body()
-                    if (response.isSuccessful && body != null) {
-                        if (body.success) {
+                override fun onResponse(call: Call<LoginResponse>, response: Response<LoginResponse>) {
+                    if (response.isSuccessful) {
+                        val body = response.body()
+
+                        if (body != null && body.success) {
                             Toast.makeText(this@LoginActivity, "Logat cu succes!", Toast.LENGTH_SHORT).show()
 
-                            // mergem în MainActivity
-                            val intent = Intent(this@LoginActivity, MainActivity::class.java)
-                            startActivity(intent)
+                            startActivity(Intent(this@LoginActivity, MainActivity::class.java))
                             finish()
+
                         } else {
-                            Toast.makeText(this@LoginActivity, body.error ?: "Eroare server!", Toast.LENGTH_LONG).show()
+                            val error = body?.error ?: "Eroare server"
+                            Toast.makeText(this@LoginActivity, error, Toast.LENGTH_LONG).show()
                         }
+
                     } else {
-                        Toast.makeText(this@LoginActivity, "Eroare comunicare!", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@LoginActivity, "Răspuns invalid de la server", Toast.LENGTH_LONG).show()
                     }
                 }
+
 
                 override fun onFailure(call: retrofit2.Call<LoginResponse>, t: Throwable) {
                     Toast.makeText(this@LoginActivity, "Server OFF sau IP greșit!", Toast.LENGTH_LONG).show()
