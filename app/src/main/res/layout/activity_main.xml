@@ -17,7 +17,7 @@
         android:id="@+id/spinnerDevices"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_below="@id/tvStatus" />
+        android:layout_below="@+id/tvStatus" />
 
     <Button
         android:id="@+id/btnDiscover"
