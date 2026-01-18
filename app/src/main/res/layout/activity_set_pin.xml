@@ -1,37 +1,80 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@drawable/bg_screen_soft"
     android:orientation="vertical"
-    android:padding="16dp"
+    android:padding="20dp"
     tools:context=".SetPinActivity">
 
-    <EditText
-        android:id="@+id/etOldPin"
+    <com.google.android.material.card.MaterialCardView
+        style="@style/Widget.SmartDoor.Card"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="Old PIN" />
+        app:cardUseCompatPadding="true">
 
-    <EditText
-        android:id="@+id/etNewPin"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:hint="New PIN" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="22dp">
 
-    <Button
-        android:id="@+id/btnSubmitPin"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
-        android:text="Submit" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Set a new PIN"
+                android:textAppearance="@style/TextAppearance.SmartDoor.Title" />
 
-    <TextView
-        android:id="@+id/tvSetPinStatus"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:gravity="center"
-        tools:text="Status will be shown here" />
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.SmartDoor.TextInputLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:hint="New PIN">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etNewPin"
+                    style="@style/Widget.SmartDoor.TextInputEditText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="numberPassword" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.SmartDoor.TextInputLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:hint="Confirm new PIN">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etConfirmPin"
+                    style="@style/Widget.SmartDoor.TextInputEditText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="numberPassword" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSubmitPin"
+                style="@style/Widget.SmartDoor.Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="22dp"
+                android:text="Submit" />
+
+            <TextView
+                android:id="@+id/tvSetPinStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center"
+                android:textAppearance="@style/TextAppearance.SmartDoor.Caption"
+                tools:text="Status will be shown here" />
+        </LinearLayout>
+
+    </com.google.android.material.card.MaterialCardView>
 
 </LinearLayout>

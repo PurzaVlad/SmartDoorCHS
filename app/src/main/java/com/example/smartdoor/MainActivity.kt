@@ -5,239 +5,302 @@ import android.app.Activity
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothSocket
 import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.DialogInterface
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.text.InputType
 import android.view.View
-import android.widget.*
+import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.Spinner
+import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import com.example.smartdoor.api.RetrofitClient
-import com.example.smartdoor.models.Device
-import com.example.smartdoor.models.DeviceListResponse
-import com.example.smartdoor.models.SetDeviceStateRequest
-import retrofit2.Call
-import retrofit2.Callback
-import retrofit2.Response
+import java.io.IOException
+import java.util.UUID
+import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var bluetoothAdapter: BluetoothAdapter
-    private val discoveredDevices = mutableListOf<Any>()
+    private val discoveredDevices = mutableListOf<BluetoothDevice>()
     private lateinit var spinnerAdapter: ArrayAdapter<String>
     private lateinit var tvStatus: TextView
     private lateinit var actionsLayout: LinearLayout
+    private lateinit var tvRfidStatus: TextView
 
-    private val requestMultiplePermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { /* ... */ }
-    private val requestEnableBluetooth = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { /* ... */ }
+    private var btSocket: BluetoothSocket? = null
+    private var isConnecting = false
+
+    companion object {
+        private val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+        private const val PREFS_RFID = "rfid_prefs"
+        private const val PREF_LAST_UID = "last_uid"
+    }
+
+    private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        loadPairedDevices()
+    }
+
+    private val enableBtLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (it.resultCode != Activity.RESULT_OK) {
+            toast("Bluetooth must be enabled")
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        // Initialize Views
         tvStatus = findViewById(R.id.tvStatus)
-        actionsLayout = findViewById(R.id.actionsLayout)
         val spinner = findViewById<Spinner>(R.id.spinnerDevices)
         val btnDiscover = findViewById<Button>(R.id.btnDiscover)
-        val btnLock = findViewById<Button>(R.id.btnLock)
+        val btnConnect = findViewById<Button>(R.id.btnConnect)
         val btnUnlock = findViewById<Button>(R.id.btnUnlock)
+        val btnLock = findViewById<Button>(R.id.btnLock)
         val btnGoToSetPin = findViewById<Button>(R.id.btnGoToSetPin)
-        val btnGoToDemoSimulator = findViewById<Button>(R.id.btnGoToDemoSimulator)
+        val btnAddRfid = findViewById<Button>(R.id.btnAddRfid)
+        val btnClearRfid = findViewById<Button>(R.id.btnClearRfid)
+        actionsLayout = findViewById(R.id.actionsLayout)
+        tvRfidStatus = findViewById(R.id.tvRfidStatus)
 
-        spinnerAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, mutableListOf<String>())
+        spinnerAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, mutableListOf())
         spinnerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         spinner.adapter = spinnerAdapter
 
-        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>, view: View?, position: Int, id: Long) {
-                actionsLayout.visibility = if (position >= 0) View.VISIBLE else View.GONE
-            }
-            override fun onNothingSelected(parent: AdapterView<*>) {
-                actionsLayout.visibility = View.GONE
-            }
-        }
+        val btManager = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+        bluetoothAdapter = btManager.adapter
 
-        val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
-        bluetoothAdapter = bluetoothManager.adapter
-        registerReceiver(receiver, IntentFilter(BluetoothDevice.ACTION_FOUND))
+        val filter = IntentFilter(BluetoothDevice.ACTION_FOUND)
+        filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
+        registerReceiver(receiver, filter)
 
         btnDiscover.setOnClickListener { startDiscovery() }
-        btnLock.setOnClickListener { handleDeviceAction("locked") }
-        btnUnlock.setOnClickListener { showPinPrompt() }
-
-        btnGoToSetPin.setOnClickListener {
-            val selectedDevice = getSelectedDevice()
-            if (selectedDevice != null) {
-                val deviceId = if (selectedDevice is Device) selectedDevice.id else (selectedDevice as BluetoothDevice).address
-                val intent = Intent(this, SetPinActivity::class.java)
-                intent.putExtra("DEVICE_ID", deviceId)
-                startActivity(intent)
-            } else {
-                Toast.makeText(this, "Please select a device first.", Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        btnGoToDemoSimulator.setOnClickListener {
-            val demoDevice = discoveredDevices.filterIsInstance<Device>().firstOrNull()
-            if (demoDevice != null) {
-                val intent = Intent(this, DemoDeviceActivity::class.java)
-                intent.putExtra("DEVICE_ID", demoDevice.id)
-                startActivity(intent)
-            } else {
-                Toast.makeText(this, "Demo device not loaded. Please Discover first.", Toast.LENGTH_SHORT).show()
-            }
-        }
+        btnConnect.setOnClickListener { connectToSelectedDevice() }
+        btnUnlock.setOnClickListener { sendCommand("O") } // Send 'O' for Open/Unlock
+        btnLock.setOnClickListener { sendCommand("L") }   // Send 'L' for Lock
+        btnGoToSetPin.setOnClickListener { goToSetPin() }
+        btnAddRfid.setOnClickListener { goToAddRfid() }
+        btnClearRfid.setOnClickListener { clearRfid() }
 
         requestPermissions()
+        loadPairedDevices()
+        updateRfidStatus()
     }
 
-    private fun getSelectedDevice(): Any? {
-        val position = (findViewById<Spinner>(R.id.spinnerDevices)).selectedItemPosition
-        return discoveredDevices.getOrNull(position)
+    override fun onResume() {
+        super.onResume()
+        updateRfidStatus()
     }
 
-    private fun showPinPrompt() {
-        val builder = AlertDialog.Builder(this)
-        builder.setTitle("Enter PIN")
+    private fun loadPairedDevices() {
+        if (!hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) return
 
-        val input = EditText(this)
-        input.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-        builder.setView(input)
+        discoveredDevices.clear()
+        spinnerAdapter.clear()
 
-        builder.setPositiveButton("OK") { _, _ ->
-            val pin = input.text.toString()
-            handleDeviceAction("unlocked", pin)
-        }
-        builder.setNegativeButton("Cancel") { dialog, _ -> dialog.cancel() }
-
-        builder.show()
-    }
-
-    private fun handleDeviceAction(action: String, pin: String? = null) {
-        if (action == "unlocked" && pin == null) {
-            showPinPrompt()
-            return
-        }
-
-        when (val selectedDevice = getSelectedDevice()) {
-            is Device -> setDemoDeviceState(selectedDevice.id, action, pin) // Pass the pin for unlocking
-            is BluetoothDevice -> {
-                val deviceName = if (hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) selectedDevice.name else selectedDevice.address
-                val pinText = if (action == "unlocked") " with PIN $pin" else ""
-                tvStatus.text = "Simulating '$action' for $deviceName$pinText"
-                Handler(Looper.getMainLooper()).postDelayed({ tvStatus.text = "Simulated RX: OK" }, 400)
+        bluetoothAdapter.bondedDevices.forEach { device ->
+            if (discoveredDevices.none { it.address == device.address }) {
+                discoveredDevices.add(device)
+                spinnerAdapter.add("${device.name ?: "Paired Device"} (${device.address})")
             }
-            null -> Toast.makeText(this, "No device selected.", Toast.LENGTH_SHORT).show()
+        }
+        spinnerAdapter.notifyDataSetChanged()
+        if (discoveredDevices.isEmpty()) {
+            tvStatus.text = "No paired devices found."
+            actionsLayout.visibility = View.GONE
         }
     }
 
-    private fun setDemoDeviceState(deviceId: String, status: String, pin: String?) {
-        tvStatus.text = "Setting state to $status..."
-        val request = SetDeviceStateRequest(status = status, pin = pin)
-        RetrofitClient.instance.setDeviceState(deviceId, request).enqueue(object : Callback<Void> {
-            override fun onResponse(call: Call<Void>, response: Response<Void>) {
-                tvStatus.text = if (response.isSuccessful) "Demo state set to $status" else "Error: ${response.code()} (Incorrect PIN?)"
-            }
-            override fun onFailure(call: Call<Void>, t: Throwable) {
-                tvStatus.text = "Network Error: ${t.message}"
-            }
-        })
+    private fun getSelectedDevice(): BluetoothDevice? {
+        val pos = findViewById<Spinner>(R.id.spinnerDevices).selectedItemPosition
+        if (pos < 0 || pos >= discoveredDevices.size) return null
+        return discoveredDevices[pos]
     }
 
     private fun startDiscovery() {
         if (!bluetoothAdapter.isEnabled) {
-            promptEnableBluetooth()
+            enableBtLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
             return
         }
-        discoveredDevices.clear()
-        spinnerAdapter.clear()
-        spinnerAdapter.notifyDataSetChanged()
-        actionsLayout.visibility = View.GONE
-        tvStatus.text = "Scanning..."
-
-        fetchBackendDevices()
-
-        if (hasPermission(Manifest.permission.BLUETOOTH_SCAN)) {
-            if (bluetoothAdapter.isDiscovering) bluetoothAdapter.cancelDiscovery()
-            bluetoothAdapter.startDiscovery()
-        } else {
+        if (!hasPermission(Manifest.permission.BLUETOOTH_SCAN)) {
             requestPermissions()
+            return
+        }
+
+        tvStatus.text = "Scanning..."
+        if (bluetoothAdapter.isDiscovering) bluetoothAdapter.cancelDiscovery()
+        bluetoothAdapter.startDiscovery()
+    }
+
+    private fun connectT oSelectedDevice() {
+        val device = getSelectedDevice() ?: run {
+            toast("Please select a device from the list")
+            return
+        }
+        connectToDevice(device, null)
+    }
+
+    private fun sendCommand(cmd: String) {
+        val device = getSelectedDevice() ?: run {
+            toast("Please select a device from the list")
+            return
+        }
+
+        connectToDevice(device, cmd)
+    }
+
+    private fun connectToDevice(device: BluetoothDevice, cmd: String?) {
+        if (!hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) {
+            requestPermissions()
+            toast("Bluetooth permission required")
+            return
+        }
+        if (isConnecting) {
+            toast("Connection in progress...")
+            return
+        }
+
+        thread {
+            try {
+                isConnecting = true
+                runOnUiThread { tvStatus.text = "Connecting to ${device.name ?: device.address}..." }
+
+                if (btSocket?.remoteDevice?.address != device.address) {
+                    btSocket?.close() // Close connection if it's to a different device
+                    btSocket = null
+                }
+
+                if (btSocket == null || !btSocket!!.isConnected) {
+                    if (ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) { return@thread }
+                    btSocket = device.createRfcommSocketToServiceRecord(SPP_UUID)
+                    if (bluetoothAdapter.isDiscovering) bluetoothAdapter.cancelDiscovery()
+                    btSocket!!.connect()
+                }
+
+                runOnUiThread {
+                    actionsLayout.visibility = View.VISIBLE
+                    tvStatus.text = "Connected to ${device.name ?: device.address}"
+                }
+
+                if (cmd != null) {
+                    val payload = formatCommand(cmd)
+                    btSocket!!.outputStream.write(payload.toByteArray(Charsets.US_ASCII))
+                    runOnUiThread { tvStatus.text = "Sent command: '${cmd.trim()}' to ${device.name ?: device.address}" }
+                }
+
+            } catch (e: IOException) {
+                e.printStackTrace()
+                runOnUiThread { tvStatus.text = "Connection failed: ${e.message}" }
+                btSocket = null
+            } finally {
+                isConnecting = false
+            }
         }
     }
 
-    private fun fetchBackendDevices() {
-        RetrofitClient.instance.getDevices().enqueue(object : Callback<DeviceListResponse> {
-            override fun onResponse(call: Call<DeviceListResponse>, response: Response<DeviceListResponse>) {
-                if (response.isSuccessful) {
-                    response.body()?.devices?.forEach { device ->
-                        if (discoveredDevices.none { it is Device && it.id == device.id }) {
-                            discoveredDevices.add(0, device)
-                            spinnerAdapter.insert("${device.name} (Demo)", 0)
-                        }
-                    }
-                    spinnerAdapter.notifyDataSetChanged()
-                    if (!bluetoothAdapter.isDiscovering) tvStatus.text = "Discovery finished."
-                } else {
-                    Toast.makeText(this@MainActivity, "Failed to fetch server devices", Toast.LENGTH_SHORT).show()
-                }
-            }
-            override fun onFailure(call: Call<DeviceListResponse>, t: Throwable) {
-                Toast.makeText(this@MainActivity, "Network error fetching devices", Toast.LENGTH_SHORT).show()
-            }
-        })
+    private fun formatCommand(cmd: String): String {
+        return if (cmd.endsWith("\n")) cmd else "$cmd\n"
+    }
+
+    private fun goToSetPin() {
+        val device = getSelectedDevice() ?: run {
+            toast("Please select a device from the list")
+            return
+        }
+        closeCurrentSocket()
+        val intent = Intent(this, SetPinActivity::class.java)
+        intent.putExtra(SetPinActivity.EXTRA_DEVICE_ADDRESS, device.address)
+        intent.putExtra(SetPinActivity.EXTRA_DEVICE_NAME, device.name ?: device.address)
+        startActivity(intent)
+    }
+
+    private fun goToAddRfid() {
+        val device = getSelectedDevice() ?: run {
+            toast("Please select a device from the list")
+            return
+        }
+        closeCurrentSocket()
+        val intent = Intent(this, AddRfidActivity::class.java)
+        intent.putExtra(AddRfidActivity.EXTRA_DEVICE_ADDRESS, device.address)
+        intent.putExtra(AddRfidActivity.EXTRA_DEVICE_NAME, device.name ?: device.address)
+        startActivity(intent)
+    }
+
+    private fun clearRfid() {
+        sendCommand("R")
+        getSharedPreferences(PREFS_RFID, MODE_PRIVATE).edit()
+            .remove(PREF_LAST_UID)
+            .apply()
+        updateRfidStatus()
+    }
+
+    private fun closeCurrentSocket() {
+        try {
+            btSocket?.close()
+        } catch (_: IOException) {}
+        btSocket = null
+    }
+
+    private fun updateRfidStatus() {
+        val uid = getSharedPreferences(PREFS_RFID, MODE_PRIVATE).getString(PREF_LAST_UID, null)
+        tvRfidStatus.text = if (uid.isNullOrEmpty()) "RFID: Not set" else "RFID: $uid"
     }
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (BluetoothDevice.ACTION_FOUND == intent.action) {
-                val device: BluetoothDevice? = getDeviceFromIntent(intent)
-                device?.let { bluetoothDevice ->
-                    if (hasPermission(Manifest.permission.BLUETOOTH_CONNECT) && bluetoothDevice.name != null) {
-                        if (discoveredDevices.none { it is BluetoothDevice && it.address == bluetoothDevice.address }) {
-                            discoveredDevices.add(bluetoothDevice)
-                            spinnerAdapter.add(bluetoothDevice.name)
-                            spinnerAdapter.notifyDataSetChanged()
-                        }
+            when (intent.action) {
+                BluetoothDevice.ACTION_FOUND -> {
+                    val device: BluetoothDevice? =
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+                            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                        else
+                            @Suppress("DEPRECATION")
+                            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+
+                    device ?: return
+                    if (!hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) return
+
+                    if (discoveredDevices.none { it.address == device.address }) {
+                        discoveredDevices.add(device)
+                        spinnerAdapter.add("${device.name ?: "Unknown Device"} (${device.address})")
+                        spinnerAdapter.notifyDataSetChanged()
                     }
+                }
+                BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> {
+                    tvStatus.text = "Discovery finished."
                 }
             }
         }
     }
 
-    private fun getDeviceFromIntent(intent: Intent): BluetoothDevice? {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
-        }
-    }
-    private fun hasPermission(permission: String) = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
     private fun requestPermissions() {
-        val permissionsToRequest = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val perms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
         } else {
             arrayOf(Manifest.permission.BLUETOOTH_ADMIN, Manifest.permission.ACCESS_FINE_LOCATION)
         }
-        requestMultiplePermissions.launch(permissionsToRequest)
+        permissionLauncher.launch(perms)
     }
-    private fun promptEnableBluetooth() { /* Implementation omitted for brevity */ }
-    private fun cancelDiscovery() {  if (hasPermission(Manifest.permission.BLUETOOTH_SCAN) && bluetoothAdapter.isDiscovering) { bluetoothAdapter.cancelDiscovery() } }
+
+    private fun hasPermission(p: String): Boolean = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
 
     override fun onDestroy() {
         super.onDestroy()
         unregisterReceiver(receiver)
-        if(this::bluetoothAdapter.isInitialized) cancelDiscovery()
+        try {
+            btSocket?.close()
+        } catch (_: IOException) {}
     }
+
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+
 }

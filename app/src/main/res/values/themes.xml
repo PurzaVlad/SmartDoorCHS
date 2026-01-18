@@ -1,3 +1,18 @@
 <resources>
-    <style name="Theme.SmartDoor" parent="Theme.Material3.DayNight.NoActionBar"/>
+    <style name="Theme.SmartDoor" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/smart_blue</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/smart_green</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorBackground">@color/smart_bg</item>
+        <item name="colorOnBackground">@color/smart_text_primary</item>
+        <item name="colorSurface">@color/smart_surface</item>
+        <item name="colorOnSurface">@color/smart_text_primary</item>
+        <item name="colorSurfaceVariant">@color/smart_surface_alt</item>
+        <item name="colorOutline">@color/smart_outline</item>
+        <item name="android:statusBarColor">@color/smart_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="materialButtonStyle">@style/Widget.SmartDoor.Button.Primary</item>
+        <item name="textInputStyle">@style/Widget.SmartDoor.TextInputLayout</item>
+    </style>
 </resources>

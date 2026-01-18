@@ -6,53 +6,75 @@ import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import com.example.smartdoor.api.RetrofitClient
-import com.example.smartdoor.models.SetPinRequest
-import retrofit2.Call
-import retrofit2.Callback
-import retrofit2.Response
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 
 class SetPinActivity : AppCompatActivity() {
 
-    private var deviceId: String? = null
+    private var deviceAddress: String? = null
+    private var deviceName: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_set_pin)
 
-        deviceId = intent.getStringExtra("DEVICE_ID")
-        if (deviceId == null) {
-            Toast.makeText(this, "Device ID is missing.", Toast.LENGTH_SHORT).show()
+        deviceAddress = intent.getStringExtra(EXTRA_DEVICE_ADDRESS)
+        deviceName = intent.getStringExtra(EXTRA_DEVICE_NAME)
+        if (deviceAddress == null) {
+            Toast.makeText(this, "Bluetooth device is missing.", Toast.LENGTH_SHORT).show()
             finish()
             return
         }
+        requestBluetoothPermissionIfNeeded()
 
-        val etOldPin = findViewById<EditText>(R.id.etOldPin)
         val etNewPin = findViewById<EditText>(R.id.etNewPin)
+        val etConfirmPin = findViewById<EditText>(R.id.etConfirmPin)
         val btnSubmit = findViewById<Button>(R.id.btnSubmitPin)
         val tvStatus = findViewById<TextView>(R.id.tvSetPinStatus)
 
         btnSubmit.setOnClickListener {
-            val oldPin = etOldPin.text.toString().trim()
             val newPin = etNewPin.text.toString().trim()
+            val confirmPin = etConfirmPin.text.toString().trim()
 
-            if (oldPin.isEmpty() || newPin.isEmpty()) {
-                Toast.makeText(this, "Both PINs are required.", Toast.LENGTH_SHORT).show()
+            if (newPin.isEmpty() || confirmPin.isEmpty()) {
+                Toast.makeText(this, "Both PIN fields are required.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            if (newPin != confirmPin) {
+                Toast.makeText(this, "PINs do not match.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            if (newPin.length != 7) {
+                Toast.makeText(this, "PIN must be 7 digits.", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
-            tvStatus.text = "Setting new PIN..."
-            val request = SetPinRequest(oldPin = oldPin, newPin = newPin)
-
-            RetrofitClient.instance.setPin(deviceId!!, request).enqueue(object : Callback<Void> {
-                override fun onResponse(call: Call<Void>, response: Response<Void>) {
-                    tvStatus.text = if (response.isSuccessful) "PIN updated successfully!" else "Error: ${response.code()} - Check old PIN"
+            tvStatus.text = "Sending new PIN to ${deviceName ?: "device"}..."
+            BluetoothCommandSender.send(
+                this,
+                deviceAddress!!,
+                "P$newPin"
+            ) { success, message ->
+                tvStatus.text = message
+                if (success) {
+                    etNewPin.text.clear()
+                    etConfirmPin.text.clear()
                 }
-
-                override fun onFailure(call: Call<Void>, t: Throwable) {
-                    tvStatus.text = "Network Error: ${t.message}"
-                }
-            })
+            }
         }
+    }
+
+    private fun requestBluetoothPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) return
+        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 1001)
+    }
+
+    companion object {
+        const val EXTRA_DEVICE_ADDRESS = "EXTRA_DEVICE_ADDRESS"
+        const val EXTRA_DEVICE_NAME = "EXTRA_DEVICE_NAME"
     }
 }

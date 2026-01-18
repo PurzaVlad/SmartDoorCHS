@@ -1,60 +1,169 @@
 <?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="16dp"
+    android:background="@drawable/bg_screen_soft"
+    android:padding="20dp"
     tools:context=".DemoDeviceActivity">
 
-    <TextView
-        android:id="@+id/tvDemoTitle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_centerHorizontal="true"
-        android:layout_marginTop="16dp"
-        android:text="Demo Door Simulator"
-        android:textSize="20sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/tvDeviceStatus"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_below="@id/tvDemoTitle"
-        android:layout_centerHorizontal="true"
-        android:layout_marginTop="8dp"
-        android:textSize="18sp"
-        tools:text="Status: Locked" />
-
-    <TextView
-        android:id="@+id/tvDemoStatus"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_above="@id/keypad"
-        android:layout_centerHorizontal="true"
-        android:layout_marginBottom="16dp"
-        android:text="Enter PIN" />
-
-    <GridLayout
-        android:id="@+id/keypad"
-        android:layout_width="wrap_content"
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardDemo"
+        style="@style/Widget.SmartDoor.Card"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_centerInParent="true"
-        android:columnCount="3">
+        app:cardUseCompatPadding="true">
 
-        <Button android:id="@+id/btnKey1" android:text="1" />
-        <Button android:id="@+id/btnKey2" android:text="2" />
-        <Button android:id="@+id/btnKey3" android:text="3" />
-        <Button android:id="@+id/btnKey4" android:text="4" />
-        <Button android:id="@+id/btnKey5" android:text="5" />
-        <Button android:id="@+id/btnKey6" android:text="6" />
-        <Button android:id="@+id/btnKey7" android:text="7" />
-        <Button android:id="@+id/btnKey8" android:text="8" />
-        <Button android:id="@+id/btnKey9" android:text="9" />
-        <Button android:id="@+id/btnKeyClear" android:text="C" />
-        <Button android:id="@+id/btnKey0" android:text="0" />
-        <Button android:id="@+id/btnKeyEnter" android:text="OK" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp">
 
-    </GridLayout>
+            <TextView
+                android:id="@+id/tvDemoTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Demo Door Simulator"
+                android:textAppearance="@style/TextAppearance.SmartDoor.Title" />
+
+            <TextView
+                android:id="@+id/tvDeviceStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textAppearance="@style/TextAppearance.SmartDoor.Subtitle"
+                tools:text="Status: Locked" />
+
+            <TextView
+                android:id="@+id/tvDemoStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="Enter PIN"
+                android:textAppearance="@style/TextAppearance.SmartDoor.Caption" />
+
+            <GridLayout
+                android:id="@+id/keypad"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:columnCount="3"
+                android:rowCount="4">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnKey1"
+                    style="@style/Widget.SmartDoor.Button.Key"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_columnWeight="1"
+                    android:layout_margin="6dp"
+                    android:text="1" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnKey2"
+                    style="@style/Widget.SmartDoor.Button.Key"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_columnWeight="1"
+                    android:layout_margin="6dp"
+                    android:text="2" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnKey3"
+                    style="@style/Widget.SmartDoor.Button.Key"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_columnWeight="1"
+                    android:layout_margin="6dp"
+                    android:text="3" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnKey4"
+                    style="@style/Widget.SmartDoor.Button.Key"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_columnWeight="1"
+                    android:layout_margin="6dp"
+                    android:text="4" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnKey5"
+                    style="@style/Widget.SmartDoor.Button.Key"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_columnWeight="1"
+                    android:layout_margin="6dp"
+                    android:text="5" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnKey6"
+                    style="@style/Widget.SmartDoor.Button.Key"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_columnWeight="1"
+                    android:layout_margin="6dp"
+                    android:text="6" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnKey7"
+                    style="@style/Widget.SmartDoor.Button.Key"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_columnWeight="1"
+                    android:layout_margin="6dp"
+                    android:text="7" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnKey8"
+                    style="@style/Widget.SmartDoor.Button.Key"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_columnWeight="1"
+                    android:layout_margin="6dp"
+                    android:text="8" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnKey9"
+                    style="@style/Widget.SmartDoor.Button.Key"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_columnWeight="1"
+                    android:layout_margin="6dp"
+                    android:text="9" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnKeyClear"
+                    style="@style/Widget.SmartDoor.Button.Key"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_columnWeight="1"
+                    android:layout_margin="6dp"
+                    android:text="C" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnKey0"
+                    style="@style/Widget.SmartDoor.Button.Key"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_columnWeight="1"
+                    android:layout_margin="6dp"
+                    android:text="0" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnKeyEnter"
+                    style="@style/Widget.SmartDoor.Button.Primary"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_columnWeight="1"
+                    android:layout_margin="6dp"
+                    android:text="OK" />
+
+            </GridLayout>
+        </LinearLayout>
+
+    </com.google.android.material.card.MaterialCardView>
 
 </RelativeLayout>
